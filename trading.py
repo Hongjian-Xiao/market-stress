@@ -75,18 +75,32 @@ def expected_last_close(t):
 
 # ---------- prices (finished days only) ----------
 
-def load_prices(t):
-    import yfinance as yf
-    tz,(hh,mm),cal=exchange(t)
-    data=yf.Ticker(t).history(start=es.start,auto_adjust=True)[["Open","Close"]]
+def clean_ohlc(data):
+    data=data[["Open","Close"]].copy()
     data.index=data.index.tz_localize(None).normalize()
     data=data[~data.index.duplicated(keep="last")].dropna()
-    data=data[(data>0).all(axis=1)].sort_index()
+    return data[(data>0).all(axis=1)].sort_index()
+
+
+def load_prices(t):
+    # full history, plus the last month asked for separately: yahoo sometimes serves an old full history
+    # (e.g. right after a split), while the short request is up to date
+    import yfinance as yf
+    tz,(hh,mm),cal=exchange(t)
+    ticker=yf.Ticker(t)
+    data=clean_ohlc(ticker.history(start=es.start,auto_adjust=True))
+    recent=clean_ohlc(ticker.history(period="1mo",auto_adjust=True))
+    if len(recent):
+        common=data.index.intersection(recent.index)
+        if len(common):
+            ratio=recent.loc[common[-1],"Close"]/data.loc[common[-1],"Close"]
+            if abs(ratio-1)>0.02:
+                data=data*ratio         # old history not adjusted for a split yet: put it on the same basis
+        data=pd.concat([data[~data.index.isin(recent.index)],recent]).sort_index()
     now=datetime.now(ZoneInfo(tz))
     if now.hour*60+now.minute<hh*60+mm+15:
         data=data[data.index<pd.Timestamp(now.date())]     # today's row is not a finished day yet
     return data
-
 
 # ---------- indicators and strategy ----------
 

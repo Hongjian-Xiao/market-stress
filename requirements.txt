@@ -1,6 +1,6 @@
 streamlit
 plotly
-yfinance
+yfinance==1.7.0
 numpy
 pandas
 scipy

@@ -1,0 +1,22 @@
+name: daily email
+
+on:
+  schedule:
+    - cron: "0 21,22 * * 1-5"     # utc; the script only sends on the run that is 22:00 in london
+  workflow_dispatch:               # "Run workflow" button: sends straight away, for testing
+
+jobs:
+  email:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas numpy scipy tqdm
+      - run: python daily_email.py
+        env:
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}

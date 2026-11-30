@@ -23,12 +23,16 @@ muted="#6b7079"
 
 
 def right_time():
-    # the workflow runs at 21:00 and 22:00 utc, so one of the two is 22:00 in london in summer and in winter
+    # the workflow is scheduled at 21:xx and 22:xx utc; london is utc+1 in summer and utc+0 in winter,
+    # so the 21 utc run is the 22:00 one in summer and the 22 utc run in winter.
+    # this goes by the scheduled hour, not the clock, so a late start by github does not skip the email
     if os.environ.get("FORCE_SEND")=="1":
         return True
-    london=datetime.now(ZoneInfo("Europe/London"))
+    schedule=os.environ.get("SCHEDULE","")
+    utc_hour=int(schedule.split()[1]) if len(schedule.split())>1 else datetime.now(ZoneInfo("UTC")).hour
+    offset=int(datetime.now(ZoneInfo("Europe/London")).utcoffset().total_seconds()//3600)
     ny_today=pd.Timestamp(datetime.now(ZoneInfo("America/New_York")).date())
-    return london.hour==send_hour and tr.us_day.is_on_offset(ny_today)
+    return (utc_hour+offset)%24==send_hour and tr.us_day.is_on_offset(ny_today)
 
 
 def word(old,new):
@@ -147,7 +151,7 @@ def send(subject,text,html):
 if __name__=="__main__":
     dry="--dry" in sys.argv
     if not dry and not right_time():
-        print("not 22:00 in london on a us trading day: nothing sent")
+        print("not the 22:00 uk run, or not a us trading day: nothing sent")
         sys.exit(0)
     res,failed=collect()
     if not res:

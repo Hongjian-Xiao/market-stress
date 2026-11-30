@@ -2,7 +2,8 @@ name: daily email
 
 on:
   schedule:
-    - cron: "0 21,22 * * 1-5"     # utc; the script only sends on the run that is 22:00 in london
+    - cron: "7 21 * * 1-5"        # utc; summer: 22:07 uk
+    - cron: "7 22 * * 1-5"        # utc; winter: 22:07 uk (the script picks the right one)
   workflow_dispatch:               # "Run workflow" button: sends straight away, for testing
 
 jobs:
@@ -20,3 +21,4 @@ jobs:
           EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
           FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          SCHEDULE: ${{ github.event.schedule }}

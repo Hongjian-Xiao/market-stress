@@ -1,10 +1,12 @@
 name: daily email
 
+# started every weekday at 22:10 uk by cron-job.org (github's own timer was hours late or skipped)
 on:
-  schedule:
-    - cron: "7 21 * * 1-5"        # utc; summer: 22:07 uk
-    - cron: "7 22 * * 1-5"        # utc; winter: 22:07 uk (the script picks the right one)
-  workflow_dispatch:               # "Run workflow" button: sends straight away, for testing
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "send even if today was not a US trading day"
+        default: "yes"
 
 jobs:
   email:
@@ -20,5 +22,4 @@ jobs:
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
-          FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
-          SCHEDULE: ${{ github.event.schedule }}
+          FORCE_SEND: ${{ inputs.force == 'yes' && '1' || '0' }}

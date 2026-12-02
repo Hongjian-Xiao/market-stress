@@ -1,6 +1,6 @@
 """
 daily email of today's actions, the same as "Today's actions" on the website (uses trading.py)
-sent by .github/workflows/daily_email.yml every weekday at 22:00 uk time
+started every weekday at 22:10 uk time by cron-job.org, which runs .github/workflows/daily_email.yml
 
 needs three environment variables (github secrets): EMAIL_USER, EMAIL_APP_PASSWORD, EMAIL_TO
 test locally without sending:  python daily_email.py --dry
@@ -15,7 +15,6 @@ import pandas as pd
 import trading as tr
 
 site_url="https://market-stress-complexity-science.streamlit.app"
-send_hour=22                # uk time
 buy_color="#1f6f4a"
 sell_color="#8a2b4f"
 ink="#16181d"
@@ -23,16 +22,12 @@ muted="#6b7079"
 
 
 def right_time():
-    # the workflow is scheduled at 21:xx and 22:xx utc; london is utc+1 in summer and utc+0 in winter,
-    # so the 21 utc run is the 22:00 one in summer and the 22 utc run in winter.
-    # this goes by the scheduled hour, not the clock, so a late start by github does not skip the email
+    # started by cron-job.org every weekday at 22:10 uk: send only if today was a us trading day.
+    # the "Run workflow" button on github sends always (FORCE_SEND=1)
     if os.environ.get("FORCE_SEND")=="1":
         return True
-    schedule=os.environ.get("SCHEDULE","")
-    utc_hour=int(schedule.split()[1]) if len(schedule.split())>1 else datetime.now(ZoneInfo("UTC")).hour
-    offset=int(datetime.now(ZoneInfo("Europe/London")).utcoffset().total_seconds()//3600)
     ny_today=pd.Timestamp(datetime.now(ZoneInfo("America/New_York")).date())
-    return (utc_hour+offset)%24==send_hour and tr.us_day.is_on_offset(ny_today)
+    return tr.us_day.is_on_offset(ny_today)
 
 
 def word(old,new):
@@ -151,7 +146,7 @@ def send(subject,text,html):
 if __name__=="__main__":
     dry="--dry" in sys.argv
     if not dry and not right_time():
-        print("not the 22:00 uk run, or not a us trading day: nothing sent")
+        print("not a us trading day: nothing sent")
         sys.exit(0)
     res,failed=collect()
     if not res:
